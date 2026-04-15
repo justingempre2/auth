@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>2FA Code Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-from: #0a0a1a;
+      --bg-to: #0d0d2b;
+      --glass-bg: rgba(255,255,255,0.05);
+      --glass-border: rgba(255,255,255,0.12);
+      --glass-shadow: 0 8px 48px rgba(0,0,0,0.45), 0 1.5px 0 rgba(255,255,255,0.06) inset;
+      --accent: #6c63ff;
+      --accent-2: #4fc3f7;
+      --text-primary: rgba(255,255,255,0.93);
+      --text-muted: rgba(255,255,255,0.45);
+      --success: #4ade80;
+      --danger: #f87171;
+      --blur: blur(24px);
+      --radius: 20px;
+      --transition: 280ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-from);
+      color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    /* ── Animated background ── */
+    .bg {
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse 80% 70% at 20% 30%, #1a0a3e 0%, transparent 60%),
+                  radial-gradient(ellipse 70% 60% at 80% 70%, #0a1a3e 0%, transparent 60%),
+                  linear-gradient(135deg, #0a0a1a 0%, #0d0d2b 100%);
+    }
+
+    .orb {
+      position: absolute; border-radius: 50%;
+      filter: blur(90px); opacity: 0.35;
+      animation: drift linear infinite;
+      will-change: transform;
+    }
+    .orb-1 {
+      width: 520px; height: 520px;
+      background: radial-gradient(circle, #6c63ff 0%, transparent 70%);
+      top: -15%; left: -10%;
+      animation-duration: 22s; animation-delay: 0s;
+    }
+    .orb-2 {
+      width: 420px; height: 420px;
+      background: radial-gradient(circle, #4fc3f7 0%, transparent 70%);
+      bottom: -10%; right: -10%;
+      animation-duration: 28s; animation-delay: -8s;
+    }
+    .orb-3 {
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, #a78bfa 0%, transparent 70%);
+      top: 40%; left: 55%;
+      animation-duration: 18s; animation-delay: -14s;
+    }
+
+    @keyframes drift {
+      0%   { transform: translate(0px, 0px) rotate(0deg); }
+      33%  { transform: translate(30px, -20px) rotate(120deg); }
+      66%  { transform: translate(-20px, 30px) rotate(240deg); }
+      100% { transform: translate(0px, 0px) rotate(360deg); }
+    }
+
+    /* ── Layout ── */
+    .page {
+      position: relative; z-index: 1;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100svh; padding: 24px;
+    }
+
+    /* ── Card ── */
+    .card {
+      width: 100%; max-width: 440px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      padding: 40px 36px;
+      opacity: 0; transform: translateY(28px);
+      animation: card-enter 520ms 80ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes card-enter {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 32px; }
+
+    .logo {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 56px; height: 56px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(108,99,255,0.3), rgba(79,195,247,0.2));
+      border: 1px solid rgba(108,99,255,0.35);
+      margin-bottom: 16px;
+    }
+    .logo svg { width: 28px; height: 28px; }
+
+    h1 {
+      font-size: 22px; font-weight: 700; letter-spacing: -0.4px;
+      background: linear-gradient(90deg, #fff 30%, var(--accent-2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle { margin-top: 6px; font-size: 13.5px; color: var(--text-muted); }
+
+    /* ── Form ── */
+    .field { position: relative; margin-bottom: 14px; }
+
+    .input {
+      width: 100%; padding: 13px 16px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px; color: var(--text-primary);
+      font-size: 15px; font-family: inherit;
+      outline: none; transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+      caret-color: var(--accent);
+    }
+    .input::placeholder { color: var(--text-muted); }
+    .input:focus {
+      border-color: rgba(108,99,255,0.6);
+      background: rgba(255,255,255,0.09);
+      box-shadow: 0 0 0 3px rgba(108,99,255,0.18);
+    }
+
+    .btn {
+      width: 100%; padding: 13px 16px;
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      border: none; border-radius: 12px;
+      color: #fff; font-size: 15px; font-weight: 600; font-family: inherit;
+      cursor: pointer; letter-spacing: 0.2px;
+      transition: opacity var(--transition), transform var(--transition), box-shadow var(--transition);
+      box-shadow: 0 4px 20px rgba(108,99,255,0.35);
+      position: relative; overflow: hidden;
+    }
+    .btn::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: rgba(255,255,255,0.12);
+      opacity: 0; transition: opacity var(--transition);
+    }
+    .btn:hover::after { opacity: 1; }
+    .btn:hover { box-shadow: 0 6px 28px rgba(108,99,255,0.5); }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ── Divider ── */
+    .divider {
+      display: flex; align-items: center; gap: 10px;
+      margin: 22px 0; color: var(--text-muted); font-size: 12px;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1px;
+      background: var(--glass-border);
+    }
+
+    /* ── Result area ── */
+    .result-area {
+      opacity: 0; transform: translateY(12px);
+      transition: opacity 380ms ease, transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .result-area.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+    .code-box {
+      background: rgba(74,222,128,0.08);
+      border: 1px solid rgba(74,222,128,0.22);
+      border-radius: 14px; padding: 20px 16px;
+      text-align: center; margin-bottom: 12px;
+      position: relative; overflow: hidden;
+    }
+    .code-box::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(74,222,128,0.04), transparent);
+    }
+
+    .code-label {
+      font-size: 11px; font-weight: 500; letter-spacing: 1.2px;
+      text-transform: uppercase; color: var(--success); margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .code-label .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--success);
+      animation: pulse-dot 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.7); }
+    }
+
+    #twofaResult {
+      font-size: 42px; font-weight: 800; letter-spacing: 8px;
+      font-variant-numeric: tabular-nums; color: #fff;
+      text-shadow: 0 0 24px rgba(74,222,128,0.35);
+      transition: all 240ms ease;
+    }
+    #twofaResult.refreshing { opacity: 0.3; transform: scale(0.96); }
+
+    /* ── Timer ── */
+    .timer-row {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .timer-track {
+      flex: 1; height: 4px; background: rgba(255,255,255,0.1);
+      border-radius: 99px; overflow: hidden;
+    }
+    .timer-bar {
+      height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 950ms linear, background 1s ease;
+      will-change: width;
+    }
+    .timer-bar.urgent { background: linear-gradient(90deg, var(--danger), #fb923c); }
+
+    #twofaTimer {
+      font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+      color: var(--text-muted); min-width: 38px; text-align: right;
+    }
+
+    /* ── Copy hint ── */
+    .copy-hint {
+      text-align: center; margin-top: 14px;
+      font-size: 12px; color: var(--text-muted); opacity: 0;
+      transition: opacity 300ms ease;
+    }
+    .result-area.show .copy-hint { opacity: 1; transition-delay: 600ms; }
+
+    .copy-hint button {
+      background: none; border: none; color: var(--accent-2);
+      cursor: pointer; font-size: 12px; font-family: inherit;
+      padding: 2px 6px; border-radius: 4px;
+      transition: background var(--transition);
+    }
+    .copy-hint button:hover { background: rgba(79,195,247,0.12); }
+
+    /* ── Error ── */
+    .error-msg {
+      display: none; align-items: center; gap: 8px;
+      margin-top: 10px; padding: 10px 14px;
+      background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.25);
+      border-radius: 10px; font-size: 13px; color: #fca5a5;
+    }
+    .error-msg.show { display: flex; animation: shake 320ms ease; }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%,60% { transform: translateX(-5px); }
+      40%,80% { transform: translateX(5px); }
+    }
+
+    /* ── New key button ── */
+    .new-key-btn {
+      display: none; width: 100%; margin-top: 14px;
+      padding: 11px; background: transparent;
+      border: 1px solid var(--glass-border); border-radius: 12px;
+      color: var(--text-muted); font-size: 13.5px; font-family: inherit;
+      cursor: pointer; transition: all var(--transition);
+    }
+    .new-key-btn.show { display: block; }
+    .new-key-btn:hover { border-color: rgba(255,255,255,0.22); color: var(--text-primary); }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center; margin-top: 28px;
+      font-size: 11.5px; color: rgba(255,255,255,0.2);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .orb { animation: none; }
+      .card { animation: none; opacity: 1; transform: none; }
+      .result-area { transition: none; }
+    }
+
+    @media (max-width: 480px) {
+      .card { padding: 28px 20px; }
+      #twofaResult { font-size: 34px; letter-spacing: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<div class="page">
+  <div class="card" role="main">
+
+    <div class="header">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="url(#g1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#6c63ff"/>
+              <stop offset="100%" stop-color="#4fc3f7"/>
+            </linearGradient>
+          </defs>
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h1>2FA Generator</h1>
+      <p class="subtitle">Enter your secret key to generate a TOTP code</p>
+    </div>
+
+    <!-- Input form -->
+    <div id="inputSection">
+      <div class="field">
+        <input
+          id="twofaKey"
+          class="input"
+          type="text"
+          placeholder="Enter 2FA secret key"
+          autocomplete="off"
+          spellcheck="false"
+          autocorrect="off"
+          autocapitalize="off"
+          aria-label="2FA Secret Key"
+          maxlength="128"
+        />
+      </div>
+      <div class="error-msg" id="errorMsg" role="alert" aria-live="polite">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span id="errorText">Invalid key. Please check your 2FA secret.</span>
+      </div>
+      <div class="divider" aria-hidden="true"><span>generate</span></div>
+      <button class="btn" id="btnTwofa" type="button" aria-label="Generate 2FA code">
+        Generate 2FA Code
+      </button>
+    </div>
+
+    <!-- Result area -->
+    <div class="result-area" id="resultSection" aria-live="polite" aria-label="2FA Code result">
+      <div class="code-box">
+        <div class="code-label">
+          <span class="dot" aria-hidden="true"></span>
+          Active Code
+        </div>
+        <div id="twofaResult" aria-label="Current 2FA code">——————</div>
+      </div>
+
+      <div class="timer-row" aria-label="Time remaining">
+        <div class="timer-track" role="progressbar" aria-label="Timer progress" aria-valuemin="0" aria-valuemax="30">
+          <div class="timer-bar" id="timerBar"></div>
+        </div>
+        <div id="twofaTimer" aria-live="off">00:30</div>
+      </div>
+
+      <div class="copy-hint">
+        <button id="copyBtn" onclick="copyCode()" aria-label="Copy code to clipboard">
+          Copy code
+        </button>
+      </div>
+
+      <button class="new-key-btn show" id="newKeyBtn" type="button" onclick="resetToInput()" aria-label="Enter a different secret key">
+        ↩ Use a different key
+      </button>
+    </div>
+
+    <div class="footer" aria-hidden="true">TOTP · RFC 6238 · SHA-1</div>
+  </div>
+</div>
+
+<script>
+  "use strict";
+
+  // ── Security: sanitize and validate input
+  function sanitizeKey(raw) {
+    return raw.trim().toUpperCase().replace(/\s+/g, '').replace(/[^A-Z2-7=]/g, '');
+  }
+
+  // ── Base32 decode (RFC 4648)
+  function base32Decode(input) {
+    const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const str = input.replace(/=+$/, '');
+    let bits = '', bytes = [];
+    for (const ch of str) {
+      const idx = CHARS.indexOf(ch);
+      if (idx < 0) throw new Error('Invalid base32 character: ' + ch);
+      bits += idx.toString(2).padStart(5, '0');
+    }
+    for (let i = 0; i + 8 <= bits.length; i += 8) {
+      bytes.push(parseInt(bits.slice(i, i + 8), 2));
+    }
+    return new Uint8Array(bytes);
+  }
+
+  // ── TOTP (RFC 6238) — identical to what saltyauth.com computes
+  async function generateTOTP(secret) {
+    const keyBytes = base32Decode(secret);
+    const epoch = Math.floor(Date.now() / 1000);
+    const counter = Math.floor(epoch / 30);
+
+    // 8-byte big-endian counter
+    const buf = new ArrayBuffer(8);
+    const dv = new DataView(buf);
+    dv.setUint32(0, Math.floor(counter / 0x100000000), false);
+    dv.setUint32(4, counter >>> 0, false);
+
+    const cryptoKey = await crypto.subtle.importKey(
+      'raw', keyBytes,
+      { name: 'HMAC', hash: 'SHA-1' },
+      false, ['sign']
+    );
+    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, buf));
+
+    const offset = sig[sig.length - 1] & 0x0f;
+    const code = (
+      ((sig[offset]     & 0x7f) << 24) |
+      ((sig[offset + 1] & 0xff) << 16) |
+      ((sig[offset + 2] & 0xff) <<  8) |
+      ( sig[offset + 3] & 0xff)
+    ) % 1_000_000;
+
+    return code.toString().padStart(6, '0');
+  }
+
+  // ── State
+  let activeSecret = null;
+  let timerInterval = null;
+  let refreshTimeout = null;
+
+  // ── DOM refs
+  const keyInput      = document.getElementById('twofaKey');
+  const btn           = document.getElementById('btnTwofa');
+  const errorMsg      = document.getElementById('errorMsg');
+  const errorText     = document.getElementById('errorText');
+  const inputSection  = document.getElementById('inputSection');
+  const resultSection = document.getElementById('resultSection');
+  const codeEl        = document.getElementById('twofaResult');
+  const timerEl       = document.getElementById('twofaTimer');
+  const timerBar      = document.getElementById('timerBar');
+
+  // ── Show error
+  function showError(msg) {
+    errorText.textContent = msg;
+    errorMsg.classList.add('show');
+    keyInput.focus();
+  }
+
+  function hideError() { errorMsg.classList.remove('show'); }
+
+  // ── Timer logic
+  function getSecondsRemaining() {
+    return 30 - (Math.floor(Date.now() / 1000) % 30);
+  }
+
+  function updateTimerDisplay() {
+    const secs = getSecondsRemaining();
+    const pct  = (secs / 30) * 100;
+    timerEl.textContent = '00:' + String(secs).padStart(2, '0');
+    timerBar.style.width = pct + '%';
+    timerBar.setAttribute('aria-valuenow', secs);
+    if (secs <= 7) {
+      timerBar.classList.add('urgent');
+    } else {
+      timerBar.classList.remove('urgent');
+    }
+  }
+
+  async function refreshCode() {
+    if (!activeSecret) return;
+    try {
+      codeEl.classList.add('refreshing');
+      await new Promise(r => setTimeout(r, 120));
+      const code = await generateTOTP(activeSecret);
+      codeEl.textContent = code;
+      codeEl.classList.remove('refreshing');
+    } catch {
+      // Key became invalid? Reset
+      resetToInput();
+    }
+  }
+
+  function startLiveUpdate() {
+    clearInterval(timerInterval);
+    clearTimeout(refreshTimeout);
+
+    updateTimerDisplay();
+    timerInterval = setInterval(updateTimerDisplay, 1000);
+
+    // Schedule code refresh at the next 30s boundary
+    function scheduleNext() {
+      const secs = getSecondsRemaining();
+      refreshTimeout = setTimeout(async () => {
+        await refreshCode();
+        scheduleNext();
+      }, secs * 1000);
+    }
+    scheduleNext();
+  }
+
+  // ── Main generate flow
+  async function handleGenerate() {
+    const raw = keyInput.value;
+    if (!raw.trim()) { showError('Please enter a secret key.'); return; }
+
+    const secret = sanitizeKey(raw);
+    if (secret.length < 8) { showError('Key too short. Please check your 2FA secret.'); return; }
+
+    hideError();
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+
+    try {
+      const code = await generateTOTP(secret);
+      activeSecret = secret;
+
+      // Transition: hide input, show result
+      inputSection.style.display = 'none';
+      resultSection.classList.add('show');
+
+      codeEl.textContent = code;
+      startLiveUpdate();
+    } catch (err) {
+      showError('Invalid key format. Use a valid base32 TOTP secret.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generate 2FA Code';
+    }
+  }
+
+  // ── Reset to key input view
+  function resetToInput() {
+    clearInterval(timerInterval);
+    clearTimeout(refreshTimeout);
+    activeSecret = null;
+    codeEl.textContent = '——————';
+    resultSection.classList.remove('show');
+    inputSection.style.display = '';
+    keyInput.value = '';
+    keyInput.focus();
+  }
+
+  // ── Copy to clipboard
+  async function copyCode() {
+    const code = codeEl.textContent;
+    if (!code || code.includes('—')) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy code'; }, 2000);
+    } catch { /* clipboard denied */ }
+  }
+
+  // ── Event listeners
+  btn.addEventListener('click', handleGenerate);
+  keyInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleGenerate();
+    if (errorMsg.classList.contains('show')) hideError();
+  });
+  keyInput.addEventListener('input', () => {
+    if (errorMsg.classList.contains('show')) hideError();
+  });
+
+  // ── Auto-focus on load
+  keyInput.focus();
+</script>
+</body>
+</html>
